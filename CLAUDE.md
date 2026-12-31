@@ -12,6 +12,10 @@ since the menu screen promises it.
 The maze and synthesized sounds are original. Do not add trademarked names,
 layouts, sounds or assets.
 
+`v1/` is a frozen copy of the project at commit a9af190. Never edit it; work on the
+files in the project root, and leave `v1/` out of searches. Git does not carry the
+read-only permission to other clones.
+
 ## Original request
 
 Summarised from the prompt the owner shared. It called the game "me-chomper", which
@@ -34,7 +38,7 @@ Resemblance note: the ghost silhouette (domed head, scalloped hem), the four col
 
 ## Open questions
 
-Not yet answered by the owner. Fixes are deferred until the project is backed up.
+Not yet answered by the owner.
 
 1. Face: keep the side profile with hinged jaw, cropped to the head (suggested), or
    a front-facing photo cropped to an oval?

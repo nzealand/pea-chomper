@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pea Chomper</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-menu" class="screen active">
+    <h1>Pea Chomper</h1>
+    <p class="tagline">Munch every pea. Dodge the ghosts. Star of the show: you.</p>
+    <button id="btn-start">Start</button>
+    <p class="fine-print">Your camera photo stays on this device &mdash; it is never uploaded anywhere.</p>
+  </section>
+
+  <section id="screen-player-photo" class="screen">
+    <h2>Step 1: Photograph your head from the side</h2>
+    <p>Turn your head to a profile view (like a mugshot silhouette) so we can see your jawline. Center it in the frame.</p>
+    <div class="camera-wrap">
+      <video id="video-player" autoplay playsinline></video>
+      <canvas id="canvas-player-capture" class="hidden"></canvas>
+    </div>
+    <div class="btn-row">
+      <button id="btn-take-player-photo">Take Photo</button>
+      <button id="btn-retake-player-photo" class="hidden">Retake</button>
+      <button id="btn-confirm-player-photo" class="hidden">Looks good &rarr;</button>
+    </div>
+    <p id="player-photo-hint" class="hint hidden">Click the <strong>back of the jaw / ear</strong> (hinge point), then click the <strong>tip of the chin</strong>.</p>
+  </section>
+
+  <section id="screen-ghost-photos" class="screen">
+    <h2>Step 2: Pick faces for the ghosts</h2>
+    <p>Upload a photo for each ghost, or skip any of them to use a plain colored ghost instead.</p>
+    <div id="ghost-photo-grid"></div>
+    <div class="btn-row">
+      <button id="btn-start-game">Start Game &rarr;</button>
+    </div>
+  </section>
+
+  <section id="screen-game" class="screen">
+    <div id="hud">
+      <span id="hud-score">Score: 0</span>
+      <span id="hud-lives">Lives: 3</span>
+    </div>
+    <canvas id="canvas-game"></canvas>
+    <div id="dpad">
+      <button data-dir="up">&uarr;</button>
+      <div class="dpad-row">
+        <button data-dir="left">&larr;</button>
+        <button data-dir="down">&darr;</button>
+        <button data-dir="right">&rarr;</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-end" class="screen">
+    <h2 id="end-title">Game Over</h2>
+    <p id="end-score"></p>
+    <button id="btn-play-again">Play Again</button>
+  </section>
+
+</div>
+<script src="js/audio.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/maze.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ghost.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

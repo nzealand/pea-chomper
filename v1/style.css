@@ -1,0 +1,118 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #0a0a12;
+  color: #f2f2f2;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app {
+  width: 100%;
+  max-width: 640px;
+  padding: 24px;
+  text-align: center;
+}
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+h1 { font-size: 2.2rem; margin-bottom: 4px; color: #ffd23f; }
+h2 { color: #ffd23f; }
+.tagline { opacity: 0.8; margin-top: 0; }
+.fine-print { font-size: 0.8rem; opacity: 0.6; margin-top: 24px; }
+.hint { font-size: 0.9rem; opacity: 0.85; }
+
+button {
+  background: #ffd23f;
+  color: #12121a;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 4px;
+}
+button:hover { background: #ffe07a; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-row { margin-top: 14px; }
+
+.camera-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  margin: 12px auto;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#video-player, #canvas-player-capture {
+  width: 100%;
+  display: block;
+}
+.hidden { display: none !important; }
+
+#ghost-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+}
+.ghost-slot {
+  background: #181824;
+  border-radius: 10px;
+  padding: 10px;
+}
+.ghost-slot canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  background: #000;
+  border-radius: 6px;
+}
+.ghost-slot label {
+  display: block;
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+.ghost-slot input[type=file] {
+  font-size: 0.75rem;
+  margin-top: 4px;
+}
+
+#hud {
+  display: flex;
+  justify-content: space-between;
+  max-width: 480px;
+  margin: 0 auto 8px;
+  font-weight: 600;
+}
+
+#canvas-game {
+  width: 100%;
+  max-width: 480px;
+  background: #000;
+  border-radius: 8px;
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+}
+
+#dpad {
+  margin: 14px auto 0;
+  width: 150px;
+}
+#dpad .dpad-row {
+  display: flex;
+  justify-content: space-between;
+}
+#dpad button {
+  width: 46px;
+  height: 46px;
+  font-size: 1.2rem;
+}
