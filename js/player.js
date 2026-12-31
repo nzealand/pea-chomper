@@ -1,30 +1,24 @@
-// The player-controlled "muncher". Uses the player's own captured profile
-// photo, split at a user-marked mouth line and hinged at a user-marked
-// ear/jaw point so the bottom of the photo swings open like a real jaw.
+// The player-controlled "muncher": the player's own head, cut out in profile
+// (see head.js), with a jaw that swings open around the ear.
 class Player {
   constructor(startCol, startRow) {
-    this.px = startCol * TILE + TILE / 2;
-    this.py = startRow * TILE + TILE / 2;
-    this.dir = { x: 0, y: 0 };
-    this.nextDir = { x: 0, y: 0 };
     this.speed = 90; // px/sec
     this.spriteSize = TILE * 1.7;
-    this.facingRight = true;
-    this.moveDist = 0;
-    this.photo = null; // { img, hinge:{x,y}, chin:{y}, splitY }
-    this.lives = 3;
+    this.photo = null; // result of Head.build
+    this.reset(startCol, startRow);
   }
 
-  setPhoto(img, hinge, chin) {
-    const splitY = (hinge.y + chin.y) / 2;
-    this.photo = { img, hinge, chin, splitY };
-  }
+  setPhoto(head) { this.photo = head; }
 
   reset(col, row) {
     this.px = col * TILE + TILE / 2;
     this.py = row * TILE + TILE / 2;
     this.dir = { x: 0, y: 0 };
     this.nextDir = { x: 0, y: 0 };
+    this.facing = { x: 1, y: 0 };
+    this.facingRight = true; // last horizontal heading
+    this.moveDist = 0;
+    this.deathProgress = null; // 0..1 while dying
   }
 
   setDirection(x, y) {
@@ -35,100 +29,75 @@ class Player {
     return { c: Math.floor(this.px / TILE), r: Math.floor(this.py / TILE) };
   }
 
-  tileCenter(c, r) {
-    return { x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 };
-  }
-
-  atTileCenter(tol) {
-    const { c, r } = this.currentTile();
-    const center = this.tileCenter(c, r);
-    return Math.abs(this.px - center.x) < tol && Math.abs(this.py - center.y) < tol;
-  }
-
   update(dtSec) {
-    const tol = Math.max(2, this.speed * dtSec);
-    const { c, r } = this.currentTile();
+    const { dir, nextDir } = this;
+    // Turning back does not need a tile centre.
+    if ((dir.x || dir.y) && nextDir.x === -dir.x && nextDir.y === -dir.y) this.dir = { ...nextDir };
 
-    if ((this.nextDir.x !== this.dir.x || this.nextDir.y !== this.dir.y) &&
-        (this.nextDir.x !== 0 || this.nextDir.y !== 0) && this.atTileCenter(tol)) {
-      const nc = c + this.nextDir.x, nr = r + this.nextDir.y;
-      if (!Maze.isWall(nc, nr)) {
-        this.dir = { ...this.nextDir };
-        const center = this.tileCenter(c, r);
-        this.px = center.x; this.py = center.y;
-      }
-    }
+    const fromX = this.px, fromY = this.py;
+    Maze.advance(this, this.speed * dtSec, (c, r) => {
+      const n = this.nextDir;
+      if ((n.x || n.y) && !Maze.isWall(c + n.x, r + n.y)) this.dir = { ...n };
+      if (Maze.isWall(c + this.dir.x, r + this.dir.y)) this.dir = { x: 0, y: 0 };
+    });
+    if (this.px !== fromX || this.py !== fromY) this.moveDist += this.speed * dtSec;
 
-    if (this.dir.x !== 0 || this.dir.y !== 0) {
-      const nc = c + this.dir.x, nr = r + this.dir.y;
-      if (Maze.isWall(nc, nr) && this.atTileCenter(tol)) {
-        const center = this.tileCenter(c, r);
-        this.px = center.x; this.py = center.y;
-        this.dir = { x: 0, y: 0 };
-      } else {
-        this.px += this.dir.x * this.speed * dtSec;
-        this.py += this.dir.y * this.speed * dtSec;
-        this.moveDist += this.speed * dtSec;
-
-        // Tunnel wrap.
-        if (this.px < -TILE / 2) this.px = COLS * TILE + TILE / 2;
-        if (this.px > COLS * TILE + TILE / 2) this.px = -TILE / 2;
-      }
-      if (this.dir.x > 0) this.facingRight = true;
-      if (this.dir.x < 0) this.facingRight = false;
-    }
+    if (this.dir.x || this.dir.y) this.facing = { ...this.dir };
+    if (this.dir.x) this.facingRight = this.dir.x > 0;
   }
 
   draw(ctx) {
     ctx.save();
     ctx.translate(this.px, this.py);
 
-    if (!this.photo) {
-      // Fallback simple circle muncher if no photo was captured.
-      const mouth = 0.15 + Math.abs(Math.sin(this.moveDist / 8)) * 0.35;
-      ctx.fillStyle = "#ffd23f";
-      ctx.beginPath();
-      const r = this.spriteSize / 2;
-      const startAngle = mouth * Math.PI;
-      const endAngle = (2 - mouth) * Math.PI;
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, r, startAngle, endAngle);
-      ctx.closePath();
-      ctx.fill();
+    let theta = 0; // jaw angle
+    const dying = this.deathProgress;
+    if (dying !== null) {
+      // Death throes: shudder, thrash, jaw flapping, then shrink away.
+      const fade = Math.max(0, (dying - 0.6) / 0.4);
+      ctx.translate(Math.sin(dying * 90) * 3 * (1 - fade), Math.cos(dying * 70) * 2 * (1 - fade));
+      ctx.rotate(Math.sin(dying * 45) * 0.6 + fade * Math.PI * 3);
+      const squash = Math.sin(dying * 60) * 0.25 * (1 - fade);
+      ctx.scale((1 + squash) * (1 - fade), (1 - squash) * (1 - fade));
+      ctx.globalAlpha = 1 - fade * 0.7;
+      theta = Math.abs(Math.sin(dying * 50)) * 0.7;
+    } else if (this.dir.x || this.dir.y) {
+      const phase = (this.moveDist % 16) / 16;
+      theta = (phase < 0.5 ? phase * 2 : (1 - phase) * 2) * 0.45;
+    }
+
+    // Mirror for left, tilt for up and down, without ever going upside down.
+    if (!this.facingRight) ctx.scale(-1, 1);
+    if (this.facing.y) ctx.rotate(this.facing.y * Math.PI / 2);
+
+    const head = this.photo;
+    if (!head) {
+      ctx.fillStyle = "#3ddc3d";
+      ctx.beginPath(); ctx.arc(0, 0, this.spriteSize / 2, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       return;
     }
 
-    if (!this.facingRight) ctx.scale(-1, 1);
+    const s = this.spriteSize / Math.max(head.width, head.height);
+    ctx.scale(s, s);
+    ctx.translate(-head.width / 2, -head.height / 2);
 
-    const { img, hinge, splitY } = this.photo;
-    const imgW = img.width, imgH = img.height;
-    const s = this.spriteSize / Math.max(imgW, imgH);
-    const destW = imgW * s, destH = imgH * s;
-
-    // Chomp angle: triangle wave driven by distance moved, idle when still.
-    const maxTheta = 0.4;
-    const cyclePx = 16;
-    const phase = (this.moveDist % cyclePx) / cyclePx;
-    const theta = (this.dir.x === 0 && this.dir.y === 0)
-      ? 0
-      : (phase < 0.5 ? phase * 2 : (1 - phase) * 2) * maxTheta;
-
-    // Top (static) part of the head.
-    ctx.drawImage(img, 0, 0, imgW, splitY, -destW / 2, -destH / 2, destW, splitY * s);
-
-    // Bottom (jaw) part, rotated open around the hinge point.
-    const hingeDestX = -destW / 2 + hinge.x * s;
-    const hingeDestY = -destH / 2 + hinge.y * s;
-    const offsetX = -hinge.x * s;
-    const offsetY = (splitY - hinge.y) * s + theta / maxTheta * 4;
-
-    ctx.save();
-    ctx.translate(hingeDestX, hingeDestY);
+    const { hinge, mouth } = head;
+    if (theta > 0) {
+      // Dark inside of the mouth.
+      const dx = mouth.x - hinge.x, dy = mouth.y - hinge.y;
+      ctx.fillStyle = "#3a0d12";
+      ctx.beginPath();
+      ctx.moveTo(hinge.x, mouth.y);
+      ctx.lineTo(mouth.x, mouth.y);
+      ctx.lineTo(hinge.x + dx * Math.cos(theta) - dy * Math.sin(theta),
+        hinge.y + dx * Math.sin(theta) + dy * Math.cos(theta));
+      ctx.fill();
+    }
+    ctx.drawImage(head.skull, 0, 0);
+    ctx.translate(hinge.x, hinge.y);
     ctx.rotate(theta);
-    ctx.drawImage(img, 0, splitY, imgW, imgH - splitY, offsetX, offsetY, destW, (imgH - splitY) * s);
-    ctx.restore();
-
+    ctx.drawImage(head.jaw, -hinge.x, -hinge.y);
     ctx.restore();
   }
 }

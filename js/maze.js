@@ -50,7 +50,7 @@ const Maze = (() => {
     grid[TUNNEL_ROW][0] = CELL.EMPTY;
     grid[TUNNEL_ROW][COLS - 1] = CELL.EMPTY;
 
-    // Center obstacle block (ghost home marker).
+    // Center obstacle block (the crypt; ghosts gather just above it).
     pillar(9, 8, 11, 10);
 
     // Symmetric pillars for maze feel.
@@ -72,7 +72,7 @@ const Maze = (() => {
     // Clear spawn tiles so nothing is eaten for free at kickoff.
     const clearNoPea = (c, r) => { if (inBounds(c, r) && grid[r][c] === CELL.PEA) grid[r][c] = CELL.EMPTY; };
     clearNoPea(9, 15); // player start
-    [[9, 8], [8, 9], [10, 9], [11, 9]].forEach(([c, r]) => clearNoPea(c, r));
+    [[7, 8], [8, 8], [9, 8], [10, 8], [11, 8]].forEach(([c, r]) => clearNoPea(c, r));
   }
 
   function draw(ctx) {
@@ -123,5 +123,53 @@ const Maze = (() => {
     return n;
   }
 
-  return { build, draw, isWall, eatAt, peasRemaining, TUNNEL_ROW };
+  // First step of a shortest path between two open tiles, or null if already there.
+  function nextStep(c, r, tc, tr) {
+    const steps = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+    const seen = new Set([c + "," + r]);
+    const queue = [{ c, r, first: null }];
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      if (node.c === tc && node.r === tr) return node.first;
+      for (const d of steps) {
+        const nc = (node.c + d.x + COLS) % COLS, nr = node.r + d.y;
+        const key = nc + "," + nr;
+        if (seen.has(key) || isWall(nc, nr)) continue;
+        seen.add(key);
+        queue.push({ c: nc, r: nr, first: node.first || d });
+      }
+    }
+    return null;
+  }
+
+  // Moves `e` ({px, py, dir}) `dist` pixels along the grid. choose(c, r) is
+  // called at each tile centre reached and may change e.dir. Working in
+  // distance-to-next-centre keeps this independent of the frame rate.
+  function advance(e, dist, choose) {
+    const half = TILE / 2;
+    while (dist > 1e-6) {
+      let col = (e.px - half) / TILE, row = (e.py - half) / TILE;
+      let c = Math.round(col);
+      const r = Math.round(row);
+      if (Math.abs(col - c) < 1e-6 && Math.abs(row - r) < 1e-6) {
+        // Tunnel wrap: one tile off one side reappears one tile off the other.
+        if (c < 0 && e.dir.x < 0) c = COLS;
+        else if (c >= COLS && e.dir.x > 0) c = -1;
+        col = c; row = r;
+        e.px = c * TILE + half;
+        e.py = r * TILE + half;
+        if (c >= 0 && c < COLS) choose(c, r);
+      }
+      const { x, y } = e.dir;
+      if (!x && !y) return;
+      const pos = x ? col : row;
+      const next = (x || y) > 0 ? Math.floor(pos + 1e-6) + 1 : Math.ceil(pos - 1e-6) - 1;
+      const step = Math.min(dist, Math.abs(next - pos) * TILE);
+      e.px += x * step;
+      e.py += y * step;
+      dist -= step;
+    }
+  }
+
+  return { build, draw, isWall, eatAt, peasRemaining, nextStep, advance, TUNNEL_ROW };
 })();

@@ -22,7 +22,6 @@ const GameAudio = (() => {
   }
 
   return {
-    chomp() { beep({ freq: 220, duration: 0.05, type: "square", gain: 0.04 }); },
     pea() { beep({ freq: 660, duration: 0.05, type: "triangle", gain: 0.05 }); },
     powerPea() { beep({ freq: 300, duration: 0.25, type: "sawtooth", gain: 0.06, slideTo: 500 }); },
     eatGhost() { beep({ freq: 880, duration: 0.15, type: "square", gain: 0.06, slideTo: 220 }); },

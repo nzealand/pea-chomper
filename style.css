@@ -56,6 +56,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
   width: 100%;
   display: block;
 }
+#canvas-head-preview { display: block; margin: 0 auto; }
 .hidden { display: none !important; }
 
 #ghost-photo-grid {

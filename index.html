@@ -18,17 +18,20 @@
 
   <section id="screen-player-photo" class="screen">
     <h2>Step 1: Photograph your head from the side</h2>
-    <p>Turn your head to a profile view (like a mugshot silhouette) so we can see your jawline. Center it in the frame.</p>
+    <p>Turn your head to a side profile, facing either way, and fill much of the frame.</p>
     <div class="camera-wrap">
-      <video id="video-player" autoplay playsinline></video>
+      <video id="video-player" autoplay playsinline muted></video>
       <canvas id="canvas-player-capture" class="hidden"></canvas>
     </div>
+    <p id="player-photo-hint" class="hint hidden" aria-live="polite"></p>
+    <canvas id="canvas-head-preview" class="hidden" width="120" height="120"></canvas>
     <div class="btn-row">
-      <button id="btn-take-player-photo">Take Photo</button>
+      <button id="btn-take-player-photo" disabled>Take Photo</button>
+      <button id="btn-retry-camera" class="hidden">Try camera again</button>
       <button id="btn-retake-player-photo" class="hidden">Retake</button>
+      <button id="btn-redo-points" class="hidden">Redo points</button>
       <button id="btn-confirm-player-photo" class="hidden">Looks good &rarr;</button>
     </div>
-    <p id="player-photo-hint" class="hint hidden">Click the <strong>back of the jaw / ear</strong> (hinge point), then click the <strong>tip of the chin</strong>.</p>
   </section>
 
   <section id="screen-ghost-photos" class="screen">
@@ -66,6 +69,7 @@
 <script src="js/audio.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/maze.js"></script>
+<script src="js/head.js"></script>
 <script src="js/player.js"></script>
 <script src="js/ghost.js"></script>
 <script src="js/game.js"></script>

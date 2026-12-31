@@ -6,6 +6,9 @@ const Game = (() => {
   let lastTs = 0;
   let frightTimer = 0;
   let phaseTimer = 0, phaseIndex = 0;
+  let dyingTimer = 0;
+  let frameId = 0;
+  const DEATH_SECONDS = 1.6;
   const PHASES = [
     { mode: GHOST_MODE.SCATTER, dur: 7 },
     { mode: GHOST_MODE.CHASE, dur: 20 },
@@ -19,10 +22,10 @@ const Game = (() => {
   let onWin = () => {};
 
   const GHOST_SPAWNS = [
-    { c: 8, r: 9, corner: { c: 1, r: 1 }, color: "#ff5050" },
-    { c: 10, r: 9, corner: { c: 17, r: 1 }, color: "#ffb0ff" },
-    { c: 8, r: 11, corner: { c: 1, r: 19 }, color: "#50e0ff" },
-    { c: 10, r: 11, corner: { c: 17, r: 19 }, color: "#ffb050" }
+    { c: 8, r: 8, corner: { c: 1, r: 1 }, dir: -1 },
+    { c: 10, r: 8, corner: { c: 17, r: 1 }, dir: 1 },
+    { c: 7, r: 8, corner: { c: 1, r: 19 }, dir: -1 },
+    { c: 11, r: 8, corner: { c: 17, r: 19 }, dir: 1 }
   ];
   const PLAYER_START = { c: 9, r: 15 };
 
@@ -37,31 +40,33 @@ const Game = (() => {
     onWin = callbacks.onWin || onWin;
 
     window.addEventListener("keydown", e => {
-      const map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+      if (!running) return; // leave the keys alone outside a game
+      const map = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0],
         w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
-      if (map[e.key]) { player.setDirection(...map[e.key]); e.preventDefault(); }
+      const dir = map[e.key.toLowerCase()];
+      if (dir) { player.setDirection(...dir); e.preventDefault(); }
     });
   }
 
-  function setPlayerPhoto(img, hinge, chin) {
+  function setPlayerPhoto(head) {
     player = player || new Player(PLAYER_START.c, PLAYER_START.r);
-    player.setPhoto(img, hinge, chin);
+    player.setPhoto(head);
   }
 
   function setDpadDirection(x, y) {
     if (player) player.setDirection(x, y);
   }
 
-  function start() {
+  function start(ghostPhotos = []) {
     Maze.build();
     score = 0; lives = 3; combo = 0;
-    frightTimer = 0; phaseTimer = 0; phaseIndex = 0;
+    frightTimer = 0; phaseTimer = 0; phaseIndex = 0; dyingTimer = 0;
     if (!player) player = new Player(PLAYER_START.c, PLAYER_START.r);
     player.reset(PLAYER_START.c, PLAYER_START.r);
 
     ghosts = GHOST_SPAWNS.map((g, i) => {
-      const gh = new Ghost(g.c, g.r, g.corner, g.color);
-      if (ghosts[i] && ghosts[i].photo) gh.setPhoto(ghosts[i].photo.img);
+      const gh = new Ghost(g.c, g.r, g.corner, GHOST_COLORS[i], g.dir);
+      if (ghostPhotos[i]) gh.setPhoto(ghostPhotos[i]);
       return gh;
     });
 
@@ -69,13 +74,8 @@ const Game = (() => {
     onLivesChange(lives);
     running = true;
     lastTs = performance.now();
-    requestAnimationFrame(loop);
-  }
-
-  // Photos must be attached before start() replaces the ghosts array, so
-  // main.js calls setGhostPhoto after start() using this direct setter.
-  function setGhostPhotoLive(index, img) {
-    if (ghosts[index]) ghosts[index].setPhoto(img);
+    cancelAnimationFrame(frameId);
+    frameId = requestAnimationFrame(loop);
   }
 
   function resetPositions() {
@@ -99,7 +99,21 @@ const Game = (() => {
     }
   }
 
+  function updateDeath(dtSec) {
+    dyingTimer -= dtSec;
+    player.deathProgress = Math.min(1, 1 - dyingTimer / DEATH_SECONDS);
+    if (dyingTimer > 0) return;
+    if (lives <= 0) {
+      running = false;
+      onGameOver(score);
+      return;
+    }
+    resetPositions();
+    ghosts.forEach(g => g.setMode(PHASES[phaseIndex].mode));
+  }
+
   function update(dtSec) {
+    if (dyingTimer > 0) { updateDeath(dtSec); return; }
     updatePhase(dtSec);
     player.update(dtSec);
     const pTile = player.currentTile();
@@ -113,7 +127,7 @@ const Game = (() => {
       ghosts.forEach(g => g.setMode(GHOST_MODE.FRIGHT));
     }
 
-    ghosts.forEach(g => g.update(dtSec, pTile));
+    ghosts.forEach(g => g.update(dtSec, pTile, PHASES[phaseIndex].mode));
 
     for (const g of ghosts) {
       const dx = g.px - player.px, dy = g.py - player.py;
@@ -128,14 +142,10 @@ const Game = (() => {
           lives--;
           onLivesChange(lives);
           GameAudio.lifeLost();
-          if (lives <= 0) {
-            running = false;
-            onGameOver(score);
-            return;
-          }
-          resetPositions();
-          ghosts.forEach(gh => gh.setMode(PHASES[phaseIndex].mode));
           frightTimer = 0;
+          dyingTimer = DEATH_SECONDS;
+          player.deathProgress = 0;
+          return;
         }
       }
     }
@@ -149,21 +159,20 @@ const Game = (() => {
 
   function draw() {
     Maze.draw(ctx);
-    ghosts.forEach(g => g.draw(ctx));
+    if (dyingTimer <= 0) ghosts.forEach(g => g.draw(ctx, frightTimer));
     player.draw(ctx);
   }
 
   function loop(ts) {
     if (!running) return;
-    const dtSec = Math.min(0.05, (ts - lastTs) / 1000);
+    const dtSec = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
     lastTs = ts;
     update(dtSec);
-    if (!running) { draw(); return; }
     draw();
-    requestAnimationFrame(loop);
+    if (running) frameId = requestAnimationFrame(loop);
   }
 
   function stop() { running = false; }
 
-  return { init, setPlayerPhoto, setGhostPhoto: setGhostPhotoLive, setDpadDirection, start, stop };
+  return { init, setPlayerPhoto, setDpadDirection, start, stop };
 })();
